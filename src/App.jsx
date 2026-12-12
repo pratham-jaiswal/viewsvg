@@ -1,10 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
+import { Toaster, toast } from 'sonner'
 import './App.css'
 
 const MAX_SVG_BYTES = 10 * 1024 * 1024
 const SIZE_ERROR = 'SVG must be 10 MB or smaller.'
+const COPYRIGHT_START_YEAR = 2026
+const FILE_ERROR_TOAST_ID = 'file-selection-error'
 
 function App() {
+  const currentYear = new Date().getFullYear()
+  const copyrightYears = currentYear === COPYRIGHT_START_YEAR
+    ? String(COPYRIGHT_START_YEAR)
+    : `${COPYRIGHT_START_YEAR}–${currentYear}`
   const [svgText, setSvgText] = useState('')
   const [fileName, setFileName] = useState('')
   const [previewUrl, setPreviewUrl] = useState('')
@@ -68,18 +75,33 @@ function App() {
     setZoom((current) => Math.min(4, Math.max(0.25, current + amount)))
   }
 
+  function setFilePickerFilter(event) {
+    const userAgent = navigator.userAgent
+    const isAndroidChrome = /Android/i.test(userAgent)
+      && /Chrome\//i.test(userAgent)
+      && !/(?:EdgA|OPR|SamsungBrowser|Firefox|FxiOS)\//i.test(userAgent)
+
+    if (isAndroidChrome) {
+      event.currentTarget.removeAttribute('accept')
+    } else {
+      event.currentTarget.setAttribute('accept', '.svg')
+    }
+  }
+
   async function handleFileChange(event) {
     const file = event.target.files?.[0]
     if (!file) return
+    toast.dismiss(FILE_ERROR_TOAST_ID)
+    setError('')
 
     if (file.size > MAX_SVG_BYTES) {
-      setError(SIZE_ERROR)
+      toast.error(SIZE_ERROR, { id: FILE_ERROR_TOAST_ID })
       event.target.value = ''
       return
     }
 
     if (!file.name.toLowerCase().endsWith('.svg') && file.type !== 'image/svg+xml') {
-      setError('Choose an SVG file to preview.')
+      toast.error('Choose an SVG file to preview.', { id: FILE_ERROR_TOAST_ID })
       event.target.value = ''
       return
     }
@@ -87,7 +109,7 @@ function App() {
     try {
       setSvgSource(await file.text(), file.name)
     } catch {
-      setError('This file could not be read.')
+      toast.error('This file could not be read.', { id: FILE_ERROR_TOAST_ID })
     }
     event.target.value = ''
   }
@@ -103,7 +125,7 @@ function App() {
         <div className="brand"><img className="brand-icon" src="/viewsvg-icon.svg" alt="" /><h1>ViewSVG</h1></div>
         <div className="topbar-actions">
           <label className="upload-button">
-            <input ref={fileInputRef} type="file" accept=".svg,image/svg+xml" onChange={handleFileChange} />
+            <input ref={fileInputRef} type="file" accept=".svg" onClick={setFilePickerFilter} onChange={handleFileChange} />
             <span aria-hidden="true">＋</span> Open SVG
           </label>
           {svgText && <button className="clear-button" type="button" onClick={clearSvg}>Clear</button>}
@@ -196,10 +218,11 @@ function App() {
         </section>
       </main>
       <footer className="site-footer">
-        <span>© 2023–{new Date().getFullYear()} ViewSVG</span>
+        <span>© {copyrightYears} ViewSVG</span>
         <span className="footer-dot" aria-hidden="true" />
         <span>Built by Pratham Jaiswal (MaxxDevs)</span>
       </footer>
+      <Toaster position="bottom-center" duration={4500} closeButton richColors />
     </div>
   )
 }
