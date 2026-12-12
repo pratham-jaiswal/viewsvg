@@ -7,8 +7,8 @@
   --editor: #252d29;
   --accent: #cf563e;
   --error: #b54734;
-  --sans: 'Avenir Next', Avenir, 'Segoe UI', sans-serif;
-  --mono: 'Cascadia Code', 'SFMono-Regular', Consolas, monospace;
+  --sans: "Avenir Next", Avenir, "Segoe UI", sans-serif;
+  --mono: "Cascadia Code", "SFMono-Regular", Consolas, monospace;
 
   color: var(--ink);
   background: var(--paper);
@@ -19,7 +19,17 @@
   -moz-osx-font-smoothing: grayscale;
 }
 
-* { box-sizing: border-box; }
-body { min-height: 100vh; margin: 0; }
-button, textarea { font: inherit; }
-#root { min-height: 100svh; }
+* {
+  box-sizing: border-box;
+}
+body {
+  min-height: 100vh;
+  margin: 0;
+}
+button,
+textarea {
+  font: inherit;
+}
+#root {
+  min-height: 100svh;
+}
