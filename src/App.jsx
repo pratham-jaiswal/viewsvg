@@ -197,7 +197,8 @@ function App() {
       </main>
       <footer className="site-footer">
         <span>© 2023–{new Date().getFullYear()} ViewSVG</span>
-        <span><strong className="footer-dot" aria-hidden="true">•</strong> Built by Pratham Jaiswal (MaxxDevs)</span>
+        <span className="footer-dot" aria-hidden="true" />
+        <span>Built by Pratham Jaiswal (MaxxDevs)</span>
       </footer>
     </div>
   )
