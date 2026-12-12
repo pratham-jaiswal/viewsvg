@@ -29,6 +29,8 @@ function App() {
   const [zoom, setZoom] = useState(1);
   const [isExpanded, setIsExpanded] = useState(false);
   const fileInputRef = useRef(null);
+  const previewPanelRef = useRef(null);
+  const wholeViewButtonRef = useRef(null);
 
   useEffect(() => {
     document.title = pageTitle ? `${pageTitle} | ViewSVG` : "ViewSVG";
@@ -42,13 +44,57 @@ function App() {
 
   useEffect(() => {
     if (!isExpanded) return;
+    const previewPanel = previewPanelRef.current;
+    const previousFocus = document.activeElement;
+
+    wholeViewButtonRef.current?.focus();
 
     function handleKeyDown(event) {
-      if (event.key === "Escape") setIsExpanded(false);
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setIsExpanded(false);
+        return;
+      }
+
+      if (event.key !== "Tab" || !previewPanel) return;
+
+      const focusableElements = [
+        ...previewPanel.querySelectorAll(
+          'button:not([disabled]), a[href], input:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      ];
+      const firstElement = focusableElements[0];
+      const lastElement = focusableElements[focusableElements.length - 1];
+      const activeElement = document.activeElement;
+
+      if (!firstElement || !lastElement) {
+        event.preventDefault();
+      } else if (
+        event.shiftKey &&
+        (activeElement === firstElement ||
+          !previewPanel.contains(activeElement))
+      ) {
+        event.preventDefault();
+        lastElement.focus();
+      } else if (
+        !event.shiftKey &&
+        (activeElement === lastElement || !previewPanel.contains(activeElement))
+      ) {
+        event.preventDefault();
+        firstElement.focus();
+      }
     }
 
     window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      if (
+        previousFocus instanceof HTMLElement &&
+        document.contains(previousFocus)
+      ) {
+        previousFocus.focus();
+      }
+    };
   }, [isExpanded]);
 
   function setSvgSource(value, name) {
@@ -144,7 +190,10 @@ function App() {
 
   return (
     <div className="app-shell">
-      <header className="topbar">
+      <a className="skip-link" href="#main-content">
+        Skip to content
+      </a>
+      <header className="topbar" inert={isExpanded}>
         <a className="brand" href="/">
           <img className="brand-icon" src="/viewsvg-icon.svg" alt="" />
           <h1>ViewSVG</h1>
@@ -175,8 +224,12 @@ function App() {
       </header>
 
       {isHome ? (
-        <main className="workspace">
-          <section className="source-panel" aria-labelledby="source-heading">
+        <main className="workspace" id="main-content">
+          <section
+            className="source-panel"
+            aria-labelledby="source-heading"
+            inert={isExpanded}
+          >
             <div className="section-heading">
               <h2 id="source-heading">Source</h2>
               <span className="file-name">{fileName || "Paste SVG"}</span>
@@ -205,6 +258,7 @@ function App() {
           </section>
 
           <section
+            ref={previewPanelRef}
             className={`preview-panel${isExpanded ? " is-expanded" : ""}`}
             aria-labelledby="preview-heading"
             aria-modal={isExpanded || undefined}
@@ -260,6 +314,7 @@ function App() {
                     Fit
                   </button>
                   <button
+                    ref={wholeViewButtonRef}
                     className="control-button whole-view-button"
                     type="button"
                     aria-label={isExpanded ? "Exit whole view" : "Whole view"}
@@ -291,7 +346,7 @@ function App() {
       ) : pageTitle ? (
         <LegalPage path={currentPath} />
       ) : (
-        <main className="legal-layout">
+        <main className="legal-layout" id="main-content">
           <article className="legal-content">
             <h2>Page not found</h2>
             <p>This ViewSVG page does not exist.</p>
@@ -299,7 +354,7 @@ function App() {
           </article>
         </main>
       )}
-      <footer className="site-footer">
+      <footer className="site-footer" inert={isExpanded}>
         <span>© {copyrightYears} ViewSVG</span>
         <span className="footer-dot" aria-hidden="true" />
         <span>Built by Pratham Jaiswal (MaxxDevs)</span>
@@ -312,28 +367,36 @@ function App() {
           <a href="/terms">Terms</a>
         </nav>
       </footer>
-      <a
-        className="floating-patreon"
-        href="https://www.patreon.com/collection/1819237"
-        target="_blank"
-        rel="noopener noreferrer"
-        id="floating-patreon-btn"
-        aria-label="Support Me on Patreon"
-        title="Support Me on Patreon"
+      <aside
+        className="patreon-landmark"
+        aria-label="Support ViewSVG"
+        inert={isExpanded}
       >
-        <img
-          width="20"
-          height="20"
-          src="https://res.cloudinary.com/dhzmockpa/image/upload/v1745674680/PATREON_SYMBOL_1_BLACK_RGB_trsdty.svg"
-          alt="Support Me on Patreon"
+        <a
+          className="floating-patreon"
+          href="https://www.patreon.com/collection/1819237"
+          target="_blank"
+          rel="noopener noreferrer"
+          id="floating-patreon-btn"
+          aria-label="Support Me on Patreon"
+          title="Support Me on Patreon"
+        >
+          <img
+            width="20"
+            height="20"
+            src="https://res.cloudinary.com/dhzmockpa/image/upload/v1745674680/PATREON_SYMBOL_1_BLACK_RGB_trsdty.svg"
+            alt="Support Me on Patreon"
+          />
+        </a>
+      </aside>
+      <div inert={isExpanded}>
+        <Toaster
+          position="bottom-center"
+          duration={4500}
+          closeButton
+          richColors
         />
-      </a>
-      <Toaster
-        position="bottom-center"
-        duration={4500}
-        closeButton
-        richColors
-      />
+      </div>
     </div>
   );
 }
