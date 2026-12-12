@@ -1,0 +1,206 @@
+import { useEffect, useRef, useState } from 'react'
+import './App.css'
+
+const MAX_SVG_BYTES = 10 * 1024 * 1024
+const SIZE_ERROR = 'SVG must be 10 MB or smaller.'
+
+function App() {
+  const [svgText, setSvgText] = useState('')
+  const [fileName, setFileName] = useState('')
+  const [previewUrl, setPreviewUrl] = useState('')
+  const [error, setError] = useState('')
+  const [zoom, setZoom] = useState(1)
+  const [isExpanded, setIsExpanded] = useState(false)
+  const fileInputRef = useRef(null)
+
+  useEffect(() => {
+    return () => {
+      if (previewUrl) URL.revokeObjectURL(previewUrl)
+    }
+  }, [previewUrl])
+
+  useEffect(() => {
+    if (!isExpanded) return
+
+    function handleKeyDown(event) {
+      if (event.key === 'Escape') setIsExpanded(false)
+    }
+
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [isExpanded])
+
+  function setSvgSource(value, name) {
+    setSvgText(value)
+    setFileName(name)
+    setError('')
+
+    if (!value.trim()) {
+      setPreviewUrl('')
+      return
+    }
+
+    if (value.length > MAX_SVG_BYTES) {
+      setPreviewUrl('')
+      setError(SIZE_ERROR)
+      return
+    }
+
+    const blob = new Blob([value], { type: 'image/svg+xml' })
+    if (blob.size > MAX_SVG_BYTES) {
+      setPreviewUrl('')
+      setError(SIZE_ERROR)
+      return
+    }
+
+    const parsed = new DOMParser().parseFromString(value, 'image/svg+xml')
+    if (parsed.querySelector('parsererror') || parsed.documentElement.localName !== 'svg') {
+      setPreviewUrl('')
+      setError('This does not look like a valid SVG.')
+      return
+    }
+
+    setPreviewUrl(URL.createObjectURL(blob))
+    setZoom(1)
+  }
+
+  function changeZoom(amount) {
+    setZoom((current) => Math.min(4, Math.max(0.25, current + amount)))
+  }
+
+  async function handleFileChange(event) {
+    const file = event.target.files?.[0]
+    if (!file) return
+
+    if (file.size > MAX_SVG_BYTES) {
+      setError(SIZE_ERROR)
+      event.target.value = ''
+      return
+    }
+
+    if (!file.name.toLowerCase().endsWith('.svg') && file.type !== 'image/svg+xml') {
+      setError('Choose an SVG file to preview.')
+      event.target.value = ''
+      return
+    }
+
+    try {
+      setSvgSource(await file.text(), file.name)
+    } catch {
+      setError('This file could not be read.')
+    }
+    event.target.value = ''
+  }
+
+  function clearSvg() {
+    setSvgSource('', '')
+    if (fileInputRef.current) fileInputRef.current.value = ''
+  }
+
+  return (
+    <div className="app-shell">
+      <header className="topbar">
+        <div className="brand"><img className="brand-icon" src="/viewsvg-icon.svg" alt="" /><h1>ViewSVG</h1></div>
+        <div className="topbar-actions">
+          <label className="upload-button">
+            <input ref={fileInputRef} type="file" accept=".svg,image/svg+xml" onChange={handleFileChange} />
+            <span aria-hidden="true">＋</span> Open SVG
+          </label>
+          {svgText && <button className="clear-button" type="button" onClick={clearSvg}>Clear</button>}
+        </div>
+      </header>
+
+      <main className="workspace">
+        <section className="source-panel" aria-labelledby="source-heading">
+          <div className="section-heading">
+            <h2 id="source-heading">Source</h2>
+            <span className="file-name">{fileName || 'Paste SVG'}</span>
+          </div>
+          <textarea
+            aria-label="SVG source"
+            autoCapitalize="off"
+            autoComplete="off"
+            autoCorrect="off"
+            placeholder={'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">\n  ...\n</svg>'}
+            spellCheck="false"
+            value={svgText}
+            onChange={(event) => setSvgSource(event.target.value, event.target.value ? 'Pasted SVG' : '')}
+          />
+          <div className="source-footer"><span>{svgText.length.toLocaleString()} characters</span><span>SVG</span></div>
+        </section>
+
+        <section
+          className={`preview-panel${isExpanded ? ' is-expanded' : ''}`}
+          aria-labelledby="preview-heading"
+          aria-modal={isExpanded || undefined}
+          role={isExpanded ? 'dialog' : undefined}
+        >
+          <div className="section-heading">
+            <h2 id="preview-heading">Preview</h2>
+            <div className="preview-heading-tools">
+              {error && <span className="error-message" role="alert">{error}</span>}
+              <div className="preview-controls" role="group" aria-label="Preview controls">
+                <button
+                  className="control-button zoom-button"
+                  type="button"
+                  aria-label="Zoom out"
+                  title="Zoom out"
+                  disabled={!previewUrl || zoom <= 0.25}
+                  onClick={() => changeZoom(-0.25)}
+                >−</button>
+                <output className="zoom-level" aria-label="Zoom level" aria-live="polite">
+                  {Math.round(zoom * 100)}%
+                </output>
+                <button
+                  className="control-button zoom-button"
+                  type="button"
+                  aria-label="Zoom in"
+                  title="Zoom in"
+                  disabled={!previewUrl || zoom >= 4}
+                  onClick={() => changeZoom(0.25)}
+                >+</button>
+                <button
+                  className="control-button fit-button"
+                  type="button"
+                  title="Fit SVG to view"
+                  disabled={!previewUrl}
+                  onClick={() => setZoom(1)}
+                >Fit</button>
+                <button
+                  className="control-button whole-view-button"
+                  type="button"
+                  aria-label={isExpanded ? 'Exit whole view' : 'Whole view'}
+                  aria-pressed={isExpanded}
+                  title={isExpanded ? 'Exit whole view (Esc)' : 'Whole view'}
+                  onClick={() => setIsExpanded((expanded) => !expanded)}
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </div>
+          <div className="preview-stage">
+            {previewUrl ? (
+              <img
+                className="svg-preview"
+                src={previewUrl}
+                alt="SVG preview"
+                style={{ transform: `scale(${zoom})` }}
+              />
+            ) : (
+              <p className="empty-message">Your preview will appear here</p>
+            )}
+          </div>
+        </section>
+      </main>
+      <footer className="site-footer">
+        <span>© 2023–{new Date().getFullYear()} ViewSVG</span>
+        <span><strong className="footer-dot" aria-hidden="true">•</strong> Built by Pratham Jaiswal (MaxxDevs)</span>
+      </footer>
+    </div>
+  )
+}
+
+export default App

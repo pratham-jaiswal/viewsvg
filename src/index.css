@@ -1,0 +1,25 @@
+:root {
+  --ink: #252925;
+  --muted: #737870;
+  --line: #d9dcd5;
+  --surface: #fffefa;
+  --paper: #f5f6f1;
+  --editor: #252d29;
+  --accent: #cf563e;
+  --error: #b54734;
+  --sans: 'Avenir Next', Avenir, 'Segoe UI', sans-serif;
+  --mono: 'Cascadia Code', 'SFMono-Regular', Consolas, monospace;
+
+  color: var(--ink);
+  background: var(--paper);
+  font-family: var(--sans);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+* { box-sizing: border-box; }
+body { min-height: 100vh; margin: 0; }
+button, textarea { font: inherit; }
+#root { min-height: 100svh; }
